@@ -77,7 +77,6 @@
                 },
                 mounted() {
                     document.addEventListener('click', this.handleClickOutside);
-
                     // Вытягиваем код из GET-параметра URL-строки
                     const urlParams = new URLSearchParams(window.location.search);
                     const urlCode = urlParams.get('code');
@@ -98,11 +97,10 @@
 
                         // Динамически выстраиваем приоритет доменов на основе текущего хоста
                         const isAppDomain = window.location.hostname === 'app.megasborka.ru';
-                        
-                        const domains = isAppDomain 
-                            ? ['https://app.megasborka.ru', 'https://megasborka.ru'] 
-                            : ['https://megasborka.ru', 'https://app.megasborka.ru'];
-                        
+                        const domains = isAppDomain
+                            ? ['https:/' + '/app.megasborka.ru', 'https:/' + '/api.megasborka.ru']
+                            : ['https:/' + '/api.megasborka.ru', 'https:/' + '/app.megasborka.ru'];
+
                         // Очищаем входящий путь от пробелов и переносов строк
                         let cleanPath = (url || "").replace(/[\r\n\s\t]/g, '');
                         
