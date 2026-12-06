@@ -189,72 +189,47 @@
                         // Вместо падения браузера выводим развернутую ошибку пользователю
                         throw new Error(lastError?.message || "Не удалось связаться с сервером.");
                     },
-                    fetchSection(filter, select) {
+                    fetchSection(filter, select, withChildren = false) {
                         const userId = this.userId;
-                        
-                        // Передаем объект с параметрами напрямую в наш хелпер.
-                        // Метод sendRequest сам сделает JSON.stringify и вернет распарсенный res.json()
-                        return this.sendRequest("section/sections.php", { userId, filter, select });
+                        return this.sendRequest("section/sections.php", { userId, filter, select, withChildren });
                     },
 
                     loadMainSections() {
-                        console.log("Загрузка разделов");
                         this.permanentAnswer = "Загружаем категории товаров...";
 
-                        this.fetchSection({ DEPTH_LEVEL: 1 }, ["ID", "NAME"])
+                        this.fetchSection({ DEPTH_LEVEL: 1 }, ["ID", "NAME"], true)
                             .then(response => {
                                 if (Array.isArray(response)) {
-                                    console.log("Разделы успешно получены, форматируем структуру Vue 3...");
-                                    
-                                    this.mainSections = response.map(section => {
-                                        return { ...section, subSections: [], isSubSectionVisible: false };
-                                    });
-                                    
+                                    this.mainSections = response.map(section => ({
+                                        ...section,
+                                        subSections: Array.isArray(section.subSections) ? section.subSections : [],
+                                        isSubSectionVisible: false
+                                    }));
+
                                     this.pageReady = true;
                                     this.permanentAnswer = null;
-                                    this.isLoggingIn = false; // Сбрасываем флаг при полном успехе
+                                    this.isLoggingIn = false;
                                 } else {
-                                    this.permanentAnswer = `💥 Ошибка формата данных!\nСервер вернул некорректный ответ вместо списка категорий.\n\nДетали: ${JSON.stringify(response.message)}`;
-                                    console.error("Ошибка: сервер вернул некорректный формат разделов", response);
-                                    this.isLoggingIn = false; // Возвращаем кнопку, если Битрикс отдал странный JSON
+                                    this.permanentAnswer = `💥 Ошибка формата данных!\nСервер вернул некорректный ответ вместо списка категорий.\n\nДетали: ${JSON.stringify(response?.message)}`;
+                                    this.isLoggingIn = false;
                                 }
                             })
                             .catch(err => {
                                 this.permanentAnswer = `💥 Критический сбой при загрузке каталога!\nСмените страну на Казахстан, перезагрузите страницу!\n\nДетали сетевой ошибки: ${err.message || JSON.stringify(err)}`;
-                                console.error("Ошибка загрузки основных разделов:", err);
-                                this.isLoggingIn = false; // Возвращаем кнопку при ошибке сети на этапе категорий
+                                this.isLoggingIn = false;
                             });
                     },
 
-                    loadSubSections(mainSection, index) {
-                        this.mainSections.forEach((section, i) => {
-                            if (i !== index) {
-                                section.isSubSectionVisible = false;
-                            }
-                        });
-
-                        if (!this.mainSections[index].subSections || this.mainSections[index].subSections.length === 0) {
-                            return this.fetchSection(
-                                { DEPTH_LEVEL: 2, IBLOCK_SECTION_ID: mainSection.ID },
-                                ["ID", "NAME"]
-                            ).then(response => {
-                                console.log('Подразделы для ID:', mainSection.ID, response);
-                                const subData = Array.isArray(response) ? response : [];
-                                
-                                this.mainSections[index] = {
-                                    ...this.mainSections[index],
-                                    subSections: subData,
-                                    isSubSectionVisible: true
-                                };
-                                
-                                this.mainSections.splice(index, 1, this.mainSections[index]);
-                                return subData; 
-                            });
-                        } else {
-                            this.mainSections[index].isSubSectionVisible = !this.mainSections[index].isSubSectionVisible;
-                            this.mainSections.splice(index, 1, this.mainSections[index]);
-                            return Promise.resolve(this.mainSections[index].subSections);
+                    toggleSubSections(index) {
+                        const targetSection = this.mainSections[index];
+                        if (!targetSection || !Array.isArray(targetSection.subSections) || targetSection.subSections.length === 0) {
+                            return;
                         }
+
+                        const nextVisibleState = !targetSection.isSubSectionVisible;
+                        this.mainSections.forEach((section, i) => {
+                            section.isSubSectionVisible = (i === index) ? nextVisibleState : false;
+                        });
                     },
                     
                     ensureSubFilterDraft(subId) {
@@ -464,12 +439,6 @@
                         await this.sendRequest("section/subscription.php", initialData).catch(() => {});
 
                         if (sectionType === "mainSection") {
-                            if (!section.subSections || !section.subSections.length) {
-                                console.log("Активируем сначала дочерние разделы, если они не открыты перед нажатием чекбокса, ID раздела " + index);
-                                await this.loadSubSections(section, index);
-                                section.subSections = this.mainSections[index].subSections;
-                            }
-
                             if (section.subSections && section.subSections.length) {
                                 section.subSections.forEach(sub => {
                                     sub.checked = section.checked;
@@ -1110,7 +1079,7 @@
                         v-for="(mainSection, index) in mainSections" 
                         :key="mainSection.ID" 
                         class="mainSection-item cursor-pointer"
-                        @click="loadSubSections(mainSection, index)"
+                        @click="toggleSubSections(index)"
                     >
                         <div 
                             class="d-flex align-items-center justify-content-between h-100 py-1 rounded w-260px" 
