@@ -54,8 +54,25 @@
                         subFilterTab: 'masks',
                         sectionFilters: {},
                         sectionParents: {},
+                        showHiddenSections: localStorage.getItem('showHiddenSections') === '1',
                         secret: localStorage.getItem('secret') || null
                     };
+                },
+                computed: {
+                    visibleMainSections() {
+                        return this.mainSections.filter(sec => {
+                            if (this.isPremiumActive && this.showHiddenSections) return true;
+                            if (!sec.isHidden) return true;
+                            if (sec.checked) return true;
+                            return Array.isArray(sec.subSections) && sec.subSections.some(sub => sub.checked);
+                        });
+                    },
+                    hiddenSectionsCount() {
+                        return this.mainSections.filter(sec => {
+                            const hasCheckedSub = Array.isArray(sec.subSections) && sec.subSections.some(sub => sub.checked);
+                            return Boolean(sec.isHidden) && !sec.checked && !hasCheckedSub;
+                        }).length;
+                    }
                 },
                 // ДОБАВЛЯЕМ СЕКЦИЮ WATCH
                 watch: {
@@ -220,15 +237,35 @@
                             });
                     },
 
-                    toggleSubSections(index) {
-                        const targetSection = this.mainSections[index];
+                    toggleShowHiddenSections() {
+                        if (this.showHiddenSections && !this.isPremiumActive) {
+                            this.showHiddenSections = false;
+                            localStorage.setItem('showHiddenSections', '0');
+                            this.ajaxAnswer = "Редкие разделы доступны только с Премиум-доступом.";
+                            this.bottomMenuTab = 'premium';
+                            this.isFilterActive = true;
+                            return;
+                        }
+                        localStorage.setItem('showHiddenSections', this.showHiddenSections ? '1' : '0');
+                    },
+                    getVisibleSubSections(mainSection) {
+                        if (!mainSection || !Array.isArray(mainSection.subSections)) {
+                            return [];
+                        }
+                        if (this.isPremiumActive && this.showHiddenSections) {
+                            return mainSection.subSections;
+                        }
+                        const visible = mainSection.subSections.filter(sub => !sub.isHidden || sub.checked);
+                        return visible.length > 0 ? visible : mainSection.subSections;
+                    },
+                    toggleSubSections(targetSection) {
                         if (!targetSection || !Array.isArray(targetSection.subSections) || targetSection.subSections.length === 0) {
                             return;
                         }
 
                         const nextVisibleState = !targetSection.isSubSectionVisible;
-                        this.mainSections.forEach((section, i) => {
-                            section.isSubSectionVisible = (i === index) ? nextVisibleState : false;
+                        this.mainSections.forEach((section) => {
+                            section.isSubSectionVisible = (section.ID === targetSection.ID) ? nextVisibleState : false;
                         });
                     },
                     
@@ -583,6 +620,8 @@
                                     this.premIsLegacy = Boolean(result.premIsLegacy);
                                     if (!this.isPremiumActive) {
                                         this.activeSubFilterId = null;
+                                        this.showHiddenSections = false;
+                                        localStorage.setItem('showHiddenSections', '0');
                                         if (this.bottomMenuTab === 'filter') {
                                             this.bottomMenuTab = 'premium';
                                         }
@@ -1076,10 +1115,10 @@
 
                 <div v-if="pdAgreed" id="selection" class="d-flex flex-column">
                     <div 
-                        v-for="(mainSection, index) in mainSections" 
+                        v-for="(mainSection, index) in visibleMainSections" 
                         :key="mainSection.ID" 
                         class="mainSection-item cursor-pointer"
-                        @click="toggleSubSections(index)"
+                        @click="toggleSubSections(mainSection)"
                     >
                         <div 
                             class="d-flex align-items-center justify-content-between h-100 py-1 px-2 rounded w-260px" 
@@ -1124,7 +1163,7 @@
 
                         <div v-if="mainSection.subSections && mainSection.subSections.length && mainSection.isSubSectionVisible" class="subSection mt-2 ms-2 w-252px">
                             <div 
-                                v-for="subSection in mainSection.subSections" 
+                                v-for="subSection in getVisibleSubSections(mainSection)" 
                                 :key="subSection.ID" 
                                 class="d-flex flex-column my-1"
                             >
@@ -1329,6 +1368,19 @@
                             </div>
                         </div>
                     </div>
+
+                    <label v-if="hiddenSectionsCount > 0 || (isPremiumActive && showHiddenSections)"
+                           :class="{ 'opacity-50': !isPremiumActive }"
+                           class="d-flex align-items-center justify-content-between py-2 px-2 mt-2 rounded menu-color cursor-pointer w-260px">
+                        <span class="small text-white-50 d-flex align-items-center gap-1">
+                            <span v-if="!isPremiumActive">🔒</span>
+                            <span>Показать редкие разделы<span v-if="hiddenSectionsCount > 0"> ({{ hiddenSectionsCount }})</span></span>
+                        </span>
+                        <input type="checkbox"
+                               v-model="showHiddenSections"
+                               @change="toggleShowHiddenSections()"
+                               class="cursor-pointer min-w-20px w-20px h-20px">
+                    </label>
                 </div>
             </div>
         </div>
