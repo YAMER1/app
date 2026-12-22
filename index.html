@@ -50,6 +50,7 @@
                         topPosts: true,
                         voiceover: false,
                         priceDropOnly: false,
+                        directLink: false,
                         activeSubFilterId: null,
                         subFilterTab: 'masks',
                         sectionFilters: {},
@@ -630,6 +631,7 @@
                                     this.topPosts = result.topPosts;
                                     this.voiceover = Boolean(result.voiceover);
                                     this.priceDropOnly = Boolean(result.priceDropOnly);
+                                    this.directLink = Boolean(result.directLink);
                                     if (result.timeRange) {
 
                                         this.startTime = result.timeRange.start || '00:00';
@@ -1535,6 +1537,25 @@
                                 ref="priceDropCheckRef"
                                 v-model="priceDropOnly"
                                 @change="simpleCheckbox('priceDropOnly', priceDropOnly);"
+                                @click.stop
+                                class="cursor-pointer min-w-20px w-20px h-20px me-minus-4px"
+                            >
+                        </div>
+
+                        <div class="my-2 w-100 h-0px"></div>
+                        <div 
+                            @click="$refs.directLinkCheckRef.click();" 
+                            class="d-flex justify-content-between align-items-center flex-nowrap fs-6 fw-semibold cursor-pointer"
+                        >
+                            <div class="w-20px h-20px flex-shrink-0 d-flex align-items-center justify-content-center fs-5">🔗</div>
+                            <div class="ms-2 text-nowrap w-130px">
+                                Прямая ссылка
+                            </div>
+                            <input 
+                                type="checkbox" 
+                                ref="directLinkCheckRef"
+                                v-model="directLink"
+                                @change="simpleCheckbox('directLink', directLink);"
                                 @click.stop
                                 class="cursor-pointer min-w-20px w-20px h-20px me-minus-4px"
                             >
