@@ -51,6 +51,8 @@
                         voiceover: false,
                         priceDropOnly: false,
                         directLink: false,
+                        filterHint: false,
+                        filterDebugAll: false,
                         activeSubFilterId: null,
                         subFilterTab: 'masks',
                         sectionFilters: {},
@@ -632,6 +634,8 @@
                                     this.voiceover = Boolean(result.voiceover);
                                     this.priceDropOnly = Boolean(result.priceDropOnly);
                                     this.directLink = Boolean(result.directLink);
+                                    this.filterHint = Boolean(result.filterHint);
+                                    this.filterDebugAll = Boolean(result.filterDebugAll);
                                     if (result.timeRange) {
 
                                         this.startTime = result.timeRange.start || '00:00';
@@ -1556,6 +1560,44 @@
                                 ref="directLinkCheckRef"
                                 v-model="directLink"
                                 @change="simpleCheckbox('directLink', directLink);"
+                                @click.stop
+                                class="cursor-pointer min-w-20px w-20px h-20px me-minus-4px"
+                            >
+                        </div>
+
+                        <div class="my-2 w-100 h-0px"></div>
+                        <div 
+                            @click="$refs.filterHintCheckRef.click();" 
+                            class="d-flex justify-content-between align-items-center flex-nowrap fs-6 fw-semibold cursor-pointer"
+                        >
+                            <div class="w-20px h-20px flex-shrink-0 d-flex align-items-center justify-content-center fs-5">💡</div>
+                            <div class="ms-2 text-nowrap w-130px">
+                                Причина фильтра
+                            </div>
+                            <input 
+                                type="checkbox" 
+                                ref="filterHintCheckRef"
+                                v-model="filterHint"
+                                @change="simpleCheckbox('filterHint', filterHint);"
+                                @click.stop
+                                class="cursor-pointer min-w-20px w-20px h-20px me-minus-4px"
+                            >
+                        </div>
+
+                        <div class="my-2 w-100 h-0px"></div>
+                        <div 
+                            @click="$refs.filterDebugAllCheckRef.click();" 
+                            class="d-flex justify-content-between align-items-center flex-nowrap fs-6 fw-semibold cursor-pointer"
+                        >
+                            <div class="w-20px h-20px flex-shrink-0 d-flex align-items-center justify-content-center fs-5">🧪</div>
+                            <div class="ms-2 text-nowrap w-130px">
+                                Все товары + лог
+                            </div>
+                            <input 
+                                type="checkbox" 
+                                ref="filterDebugAllCheckRef"
+                                v-model="filterDebugAll"
+                                @change="simpleCheckbox('filterDebugAll', filterDebugAll);"
                                 @click.stop
                                 class="cursor-pointer min-w-20px w-20px h-20px me-minus-4px"
                             >
