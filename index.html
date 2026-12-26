@@ -58,7 +58,8 @@
                         sectionFilters: {},
                         sectionParents: {},
                         showHiddenSections: localStorage.getItem('showHiddenSections') === '1',
-                        secret: localStorage.getItem('secret') || null
+                        secret: localStorage.getItem('secret') || null,
+                        vkLaunchParams: sessionStorage.getItem('vkLaunchParams') || ''
                     };
                 },
                 computed: {
@@ -97,10 +98,19 @@
                 },
                 mounted() {
                     document.addEventListener('click', this.handleClickOutside);
-                    // Вытягиваем код из GET-параметра URL-строки
-                    const urlParams = new URLSearchParams(window.location.search);
+                    const rawSearch = window.location.search || '';
+                    const urlParams = new URLSearchParams(rawSearch);
                     const urlCode = urlParams.get('code');
-                    
+                    const vkUserId = urlParams.get('vk_user_id');
+                    const vkSign = urlParams.get('sign');
+
+                    if (vkUserId && vkSign) {
+                        this.vkLaunchParams = rawSearch.startsWith('?') ? rawSearch.substring(1) : rawSearch;
+                        sessionStorage.setItem('vkLaunchParams', this.vkLaunchParams);
+                        this.loginWithVkMiniApp();
+                        return;
+                    }
+
                     if (urlCode) {
                         this.code = urlCode;
                         this.verifyCode(urlCode);
@@ -161,9 +171,10 @@
                                 
                                 const securePayload = { 
                                     ...payload, 
-                                    // Если есть секрет сессии — шлем его, иначе шлем одноразовый код из инпута/URL
+                                    // Если есть секрет сессии — шлем его, иначе шлем одноразовый код или параметры запуска VK Mini App
                                     secret: this.secret || localStorage.getItem('secret') || "",
-                                    code: this.code || "" 
+                                    code: this.code || "",
+                                    vkLaunchParams: this.vkLaunchParams || sessionStorage.getItem('vkLaunchParams') || ""
                                 };
                                 
                                 const response = await fetch(fullUrl, {
@@ -893,6 +904,29 @@
                                 this.ajaxAnswer = error.message;
                                 this.isLoggingIn = false; 
                             });
+                    },
+                    loginWithVkMiniApp() {
+                        if (this.isLoggingIn) return;
+                        this.isLoggingIn = true;
+                        this.permanentAnswer = "Выполняем вход через ВКонтакте...";
+
+                        this.loadAllFilterData((result) => {
+                            if (result && result.success) {
+                                this.userId = result.profileId || null;
+                                if (this.pdAgreed) {
+                                    this.isGuideOpen = false;
+                                    this.loadMainSections();
+                                } else {
+                                    this.isGuideOpen = true;
+                                    this.pageReady = true;
+                                    this.permanentAnswer = null;
+                                    this.isLoggingIn = false;
+                                }
+                            } else {
+                                this.permanentAnswer = "Не удалось выполнить автоматический вход ВКонтакте. Введите одноразовый код из бота:";
+                                this.isLoggingIn = false;
+                            }
+                        });
                     },
                     getUserAgeLabel() {
                         if (!this.userBirthday) return '';
