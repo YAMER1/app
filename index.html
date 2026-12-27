@@ -77,8 +77,7 @@
                         sectionFilters: {},
                         sectionParents: {},
                         showHiddenSections: localStorage.getItem('showHiddenSections') === '1',
-                        secret: localStorage.getItem('secret') || null,
-                        vkLaunchParams: sessionStorage.getItem('vkLaunchParams') || ''
+                        secret: localStorage.getItem('secret') || null
                     };
                 },
                 computed: {
@@ -117,19 +116,8 @@
                 },
                 mounted() {
                     document.addEventListener('click', this.handleClickOutside);
-                    const rawSearch = window.location.search || '';
-                    const urlParams = new URLSearchParams(rawSearch);
+                    const urlParams = new URLSearchParams(window.location.search || '');
                     const urlCode = urlParams.get('code');
-                    const vkUserId = urlParams.get('vk_user_id');
-                    const vkSign = urlParams.get('sign');
-
-                    if (vkUserId && vkSign) {
-                        sendNativeVkWebAppInit();
-                        this.vkLaunchParams = rawSearch.startsWith('?') ? rawSearch.substring(1) : rawSearch;
-                        sessionStorage.setItem('vkLaunchParams', this.vkLaunchParams);
-                        this.loginWithVkMiniApp();
-                        return;
-                    }
 
                     if (urlCode) {
                         this.code = urlCode;
@@ -191,10 +179,9 @@
                                 
                                 const securePayload = { 
                                     ...payload, 
-                                    // Если есть секрет сессии — шлем его, иначе шлем одноразовый код или параметры запуска VK Mini App
+                                    // Если есть секрет сессии — шлем его, иначе шлем одноразовый код из инпута/URL
                                     secret: this.secret || localStorage.getItem('secret') || "",
-                                    code: this.code || "",
-                                    vkLaunchParams: this.vkLaunchParams || sessionStorage.getItem('vkLaunchParams') || ""
+                                    code: this.code || "" 
                                 };
                                 
                                 const response = await fetch(fullUrl, {
@@ -924,33 +911,6 @@
                                 this.ajaxAnswer = error.message;
                                 this.isLoggingIn = false; 
                             });
-                    },
-                    loginWithVkMiniApp() {
-                        if (this.isLoggingIn) return;
-                        this.isLoggingIn = true;
-                        this.permanentAnswer = "Выполняем вход через ВКонтакте...";
-
-                        this.loadAllFilterData((result) => {
-                            if (result && result.success) {
-                                this.userId = result.profileId || null;
-                                if (result.secret) {
-                                    this.secret = result.secret;
-                                    localStorage.setItem('secret', result.secret);
-                                }
-                                if (this.pdAgreed) {
-                                    this.isGuideOpen = false;
-                                    this.loadMainSections();
-                                } else {
-                                    this.isGuideOpen = true;
-                                    this.pageReady = true;
-                                    this.permanentAnswer = null;
-                                    this.isLoggingIn = false;
-                                }
-                            } else {
-                                this.permanentAnswer = "Не удалось выполнить автоматический вход ВКонтакте. Введите одноразовый код из бота:";
-                                this.isLoggingIn = false;
-                            }
-                        });
                     },
                     getUserAgeLabel() {
                         if (!this.userBirthday) return '';
