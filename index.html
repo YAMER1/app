@@ -83,17 +83,28 @@
                 computed: {
                     visibleMainSections() {
                         return this.mainSections.filter(sec => {
-                            if (this.isPremiumActive && this.showHiddenSections) return true;
+                            if (this.showHiddenSections) return true;
                             if (!sec.isHidden) return true;
                             if (sec.checked) return true;
                             return Array.isArray(sec.subSections) && sec.subSections.some(sub => sub.checked);
                         });
                     },
                     hiddenSectionsCount() {
-                        return this.mainSections.filter(sec => {
-                            const hasCheckedSub = Array.isArray(sec.subSections) && sec.subSections.some(sub => sub.checked);
-                            return Boolean(sec.isHidden) && !sec.checked && !hasCheckedSub;
-                        }).length;
+                        let totalHidden = 0;
+                        for (const sec of this.mainSections) {
+                            const childrenList = Array.isArray(sec.subSections) ? sec.subSections : [];
+                            const hasCheckedSub = childrenList.some(sub => Boolean(sub.checked));
+                            if (Boolean(sec.isHidden) && !sec.checked && !hasCheckedSub) {
+                                totalHidden++;
+                                continue;
+                            }
+                            for (const sub of childrenList) {
+                                if (Boolean(sub.isHidden) && !sub.checked) {
+                                    totalHidden++;
+                                }
+                            }
+                        }
+                        return totalHidden;
                     }
                 },
                 // ДОБАВЛЯЕМ СЕКЦИЮ WATCH
@@ -259,21 +270,14 @@
                     },
 
                     toggleShowHiddenSections() {
-                        if (this.showHiddenSections && !this.isPremiumActive) {
-                            this.showHiddenSections = false;
-                            localStorage.setItem('showHiddenSections', '0');
-                            this.ajaxAnswer = "Редкие разделы доступны только с Премиум-доступом.";
-                            this.bottomMenuTab = 'premium';
-                            this.isFilterActive = true;
-                            return;
-                        }
                         localStorage.setItem('showHiddenSections', this.showHiddenSections ? '1' : '0');
+                        this.simpleCheckbox('showHiddenSections', this.showHiddenSections);
                     },
                     getVisibleSubSections(mainSection) {
                         if (!mainSection || !Array.isArray(mainSection.subSections)) {
                             return [];
                         }
-                        if (this.isPremiumActive && this.showHiddenSections) {
+                        if (this.showHiddenSections) {
                             return mainSection.subSections;
                         }
                         const visible = mainSection.subSections.filter(sub => !sub.isHidden || sub.checked);
@@ -639,10 +643,12 @@
                                     this.isPremiumActive = result.isPremiumActive !== false;
                                     this.premUntil = result.premUntil || '';
                                     this.premIsLegacy = Boolean(result.premIsLegacy);
+                                    if (typeof result.showHiddenSections === 'boolean') {
+                                        this.showHiddenSections = result.showHiddenSections;
+                                        localStorage.setItem('showHiddenSections', this.showHiddenSections ? '1' : '0');
+                                    }
                                     if (!this.isPremiumActive) {
                                         this.activeSubFilterId = null;
-                                        this.showHiddenSections = false;
-                                        localStorage.setItem('showHiddenSections', '0');
                                         if (this.bottomMenuTab === 'filter') {
                                             this.bottomMenuTab = 'premium';
                                         }
@@ -1393,11 +1399,9 @@
                         </div>
                     </div>
 
-                    <label v-if="hiddenSectionsCount > 0 || (isPremiumActive && showHiddenSections)"
-                           :class="{ 'opacity-50': !isPremiumActive }"
+                    <label v-if="hiddenSectionsCount > 0 || showHiddenSections"
                            class="d-flex align-items-center justify-content-between py-2 px-2 mt-2 rounded menu-color cursor-pointer w-260px">
                         <span class="small text-white-50 d-flex align-items-center gap-1">
-                            <span v-if="!isPremiumActive">🔒</span>
                             <span>Показать редкие разделы<span v-if="hiddenSectionsCount > 0"> ({{ hiddenSectionsCount }})</span></span>
                         </span>
                         <input type="checkbox"
