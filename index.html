@@ -15,7 +15,7 @@
             if (!params.get('vk_user_id') || !params.get('sign')) {
                 return;
             }
-            const payload = { handler: 'VKWebAppInit', params: {} };
+            const payload = { type: 'vk-connect', handler: 'VKWebAppInit', params: {} };
             if (window.parent && window.parent !== window) {
                 window.parent.postMessage(payload, '*');
             }
@@ -933,6 +933,10 @@
                         this.loadAllFilterData((result) => {
                             if (result && result.success) {
                                 this.userId = result.profileId || null;
+                                if (result.secret) {
+                                    this.secret = result.secret;
+                                    localStorage.setItem('secret', result.secret);
+                                }
                                 if (this.pdAgreed) {
                                     this.isGuideOpen = false;
                                     this.loadMainSections();
