@@ -9,6 +9,25 @@
     <link rel="stylesheet" href="css/bootstrap_custom.css">
     <script src="js/vue.js"></script>
     <script>
+    function sendNativeVkWebAppInit() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            if (!params.get('vk_user_id') || !params.get('sign')) {
+                return;
+            }
+            const payload = { handler: 'VKWebAppInit', params: {} };
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage(payload, '*');
+            }
+            if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+                window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+            }
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.VKWebAppInit) {
+                window.webkit.messageHandlers.VKWebAppInit.postMessage({});
+            }
+        } catch (e) {}
+    }
+    sendNativeVkWebAppInit();
     document.addEventListener("DOMContentLoaded", function() {
         function initVueApp() {
 
@@ -105,6 +124,7 @@
                     const vkSign = urlParams.get('sign');
 
                     if (vkUserId && vkSign) {
+                        sendNativeVkWebAppInit();
                         this.vkLaunchParams = rawSearch.startsWith('?') ? rawSearch.substring(1) : rawSearch;
                         sessionStorage.setItem('vkLaunchParams', this.vkLaunchParams);
                         this.loginWithVkMiniApp();
